@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sudoku Tool – Lucid Grid</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; background: #f6f4f1; color: #1c1c1e; }
+    h1 { color: #2c3e50; }
+    textarea { width: 100%; height: 4.5rem; font-family: ui-monospace, monospace; font-size: 0.95rem; padding: 0.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(9, 1.8rem); gap: 1px; background: #ccc; border: 2px solid #333; width: max-content; margin: 1rem 0; }
+    .cell { width: 1.8rem; height: 1.8rem; text-align: center; font-size: 1rem; border: none; background: #fff; }
+    .cell:focus { outline: 2px solid #3a4a63; }
+    button { margin: 0.3rem 0.4rem 0.3rem 0; padding: 0.45rem 0.8rem; background: #3a4a63; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #5a5a5e; }
+    .help { background: #fff; border: 1px solid #e2ddd6; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .warn { color: #a33; font-weight: 600; }
+    a { color: #3a4a63; }
+  </style>
+</head>
+<body>
+  <h1>Sudoku import / export / solve</h1>
+  <p>Uses the same 81-character format as the Lucid Grid Android app. Everything runs in your browser.</p>
+
+  <label>Import / export string (81 characters, 0 or . for empty):</label>
+  <textarea id="str" placeholder="Paste 81-character string here"></textarea>
+  <div>
+    <button onclick="fromString()">Import</button>
+    <button onclick="toString()">Export</button>
+    <button onclick="countSolutions()">Count solutions</button>
+    <button onclick="showFirst()">Show first solution</button>
+    <button class="secondary" onclick="clearGrid()">Clear</button>
+  </div>
+  <div id="status"></div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="help">
+    <h2>Format</h2>
+    <p>Exactly 81 characters. Digits 1–9 are given. Use 0 or . for empty cells. Row-major order (left to right, top to bottom).</p>
+    <p>Example (very easy): <code>530070000600195000098000060800060003400803001700020006060000280000419005000080079</code></p>
+  </div>
+
+  <p>
+    <a href="index.html">← Tools home</a> ·
+    <a href="https://lucidgrid.lucidgrid-contact.workers.dev/">Lucid Grid site</a> ·
+    <a href="https://lucidgrid.lucidgrid-contact.workers.dev/sudoku.html">Android app info</a>
+  </p>
+
+<script>
+const grid = document.getElementById('grid');
+const cells = [];
+for (let i = 0; i < 81; i++) {
+  const input = document.createElement('input');
+  input.className = 'cell';
+  input.maxLength = 1;
+  input.inputMode = 'numeric';
+  input.addEventListener('input', e => {
+    e.target.value = e.target.value.replace(/[^1-9]/g, '');
+  });
+  grid.appendChild(input);
+  cells.push(input);
+}
+
+function readBoard() {
+  return cells.map(c => {
+    const v = c.value.trim();
+    return (v >= '1' && v <= '9') ? +v : 0;
+  });
+}
+
+function writeBoard(b) {
+  b.forEach((v, i) => { cells[i].value = v ? String(v) : ''; });
+}
+
+function fromString() {
+  let s = document.getElementById('str').value.replace(/[^0-9.]/g, '');
+  if (s.length !== 81) { setStatus('Need exactly 81 characters.', true); return; }
+  const b = s.split('').map(ch => (ch === '.' || ch === '0') ? 0 : +ch);
+  writeBoard(b);
+  setStatus('Imported.');
+}
+
+function toString() {
+  const b = readBoard();
+  const s = b.map(v => v || '0').join('');
+  document.getElementById('str').value = s;
+  setStatus('Exported.');
+}
+
+function clearGrid() {
+  writeBoard(Array(81).fill(0));
+  document.getElementById('str').value = '';
+  setStatus('');
+}
+
+function setStatus(msg, warn = false) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = warn ? 'warn' : '';
+}
+
+function isValid(board, pos, num) {
+  const r = Math.floor(pos / 9), c = pos % 9;
+  for (let i = 0; i < 9; i++) {
+    if (board[r * 9 + i] === num || board[i * 9 + c] === num) return false;
+  }
+  const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    if (board[(br + i) * 9 + bc + j] === num) return false;
+  }
+  return true;
+}
+
+function solve(board, countOnly = false, limit = 2) {
+  const empty = board.indexOf(0);
+  if (empty === -1) return 1;
+  let count = 0;
+  for (let n = 1; n <= 9; n++) {
+    if (isValid(board, empty, n)) {
+      board[empty] = n;
+      const sub = solve(board, countOnly, limit - count);
+      if (!countOnly && sub) return board;
+      count += sub;
+      if (count >= limit) return count;
+      board[empty] = 0;
+    }
+  }
+  return count;
+}
+
+function countSolutions() {
+  const b = readBoard();
+  const n = solve([...b], true, 2);
+  setStatus(n === 0 ? 'No solutions.' : n === 1 ? 'Exactly 1 solution.' : '2 or more solutions.');
+}
+
+function showFirst() {
+  const b = readBoard();
+  const n = solve([...b], true, 2);
+  if (n === 0) { setStatus('No solutions.', true); return; }
+  const solved = solve([...b], false);
+  writeBoard(solved);
+  setStatus(n > 1 ? 'Showing first solution (more than one exists).' : 'Showing the unique solution.');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suguru Tool – Lucid Grid</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; background: #f6f4f1; color: #1c1c1e; }
+    h1 { color: #2c3e50; }
+    textarea { width: 100%; height: 5rem; font-family: ui-monospace, monospace; font-size: 0.95rem; padding: 0.5rem; }
+    .grid { display: grid; gap: 1px; background: #ccc; border: 2px solid #333; width: max-content; margin: 1rem 0; }
+    .cell { width: 1.7rem; height: 1.7rem; text-align: center; font-size: 0.9rem; border: none; background: #fff; }
+    .cell:focus { outline: 2px solid #3a4a63; }
+    button { margin: 0.3rem 0.4rem 0.3rem 0; padding: 0.45rem 0.8rem; background: #3a4a63; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #5a5a5e; }
+    .help { background: #fff; border: 1px solid #e2ddd6; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .warn { color: #a33; font-weight: 600; }
+    a { color: #3a4a63; }
+  </style>
+</head>
+<body>
+  <h1>Suguru import / export / solve</h1>
+  <p>Uses the same compact string format as the Lucid Grid Android app. Everything runs in your browser.</p>
+
+  <label>Import / export string:</label>
+  <textarea id="str" placeholder="Paste compact string here (e.g. 6x6 012345...)"></textarea>
+  <div>
+    <button onclick="fromString()">Import</button>
+    <button onclick="toString()">Export</button>
+    <button onclick="countSolutions()">Count solutions</button>
+    <button onclick="showFirst()">Show first solution</button>
+    <button class="secondary" onclick="clearGrid()">Clear</button>
+  </div>
+  <div id="status"></div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="help">
+    <h2>Format</h2>
+    <p>Starts with width and height (e.g. <code>6x6</code> or <code>9x8</code>), then a space, then region IDs (0-9a-z by first appearance) for every cell, then values (0 for empty).</p>
+    <p>Example skeleton: <code>4x4 0000111122223333 1020304001020304</code></p>
+    <p>Rules: each region of size N holds 1 to N once. Equal digits must not touch, even diagonally.</p>
+  </div>
+
+  <p>
+    <a href="index.html">← Tools home</a> ·
+    <a href="https://lucidgrid.lucidgrid-contact.workers.dev/">Lucid Grid site</a> ·
+    <a href="https://lucidgrid.lucidgrid-contact.workers.dev/suguru.html">Android app info</a>
+  </p>
+
+<script>
+let W = 0, H = 0, regions = [], values = [];
+const grid = document.getElementById('grid');
+let cells = [];
+
+function setStatus(msg, warn = false) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = warn ? 'warn' : '';
+}
+
+function buildGrid() {
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${W}, 1.7rem)`;
+  cells = [];
+  for (let i = 0; i < W * H; i++) {
+    const input = document.createElement('input');
+    input.className = 'cell';
+    input.maxLength = 1;
+    input.inputMode = 'numeric';
+    input.style.background = regionColor(regions[i]);
+    input.addEventListener('input', e => {
+      e.target.value = e.target.value.replace(/[^1-9]/g, '');
+    });
+    grid.appendChild(input);
+    cells.push(input);
+  }
+  writeValues();
+}
+
+function regionColor(id) {
+  const hues = [0, 30, 60, 120, 180, 210, 270, 300];
+  return `hsl(${hues[id % hues.length]}, 35%, 92%)`;
+}
+
+function writeValues() {
+  values.forEach((v, i) => { if (cells[i]) cells[i].value = v ? String(v) : ''; });
+}
+
+function readValues() {
+  return cells.map(c => {
+    const v = c.value.trim();
+    return (v >= '1' && v <= '9') ? +v : 0;
+  });
+}
+
+function parseString(s) {
+  s = s.trim();
+  const m = s.match(/^(\d+)x(\d+)\s+([0-9a-z]+)\s+([0-9]+)$/i);
+  if (!m) return null;
+  const w = +m[1], h = +m[2];
+  const regStr = m[3], valStr = m[4];
+  if (regStr.length !== w * h || valStr.length !== w * h) return null;
+  const regs = [];
+  const map = {};
+  let next = 0;
+  for (const ch of regStr) {
+    if (!(ch in map)) map[ch] = next++;
+    regs.push(map[ch]);
+  }
+  const vals = valStr.split('').map(ch => +ch);
+  return { w, h, regs, vals };
+}
+
+function fromString() {
+  const parsed = parseString(document.getElementById('str').value);
+  if (!parsed) { setStatus('Could not parse string. Check format.', true); return; }
+  W = parsed.w; H = parsed.h;
+  regions = parsed.regs;
+  values = parsed.vals;
+  buildGrid();
+  setStatus(`Imported ${W}×${H}.`);
+}
+
+function toString() {
+  if (!W) { setStatus('Nothing to export.', true); return; }
+  const vals = readValues();
+  // Rebuild region string by first appearance
+  const seen = new Map();
+  let next = 0;
+  const alphabet = '0123456789abcdefghijklmnopqrstuvwxyz';
+  let regOut = '';
+  for (const r of regions) {
+    if (!seen.has(r)) seen.set(r, alphabet[next++]);
+    regOut += seen.get(r);
+  }
+  const valOut = vals.map(v => v || '0').join('');
+  const s = `${W}x${H} ${regOut} ${valOut}`;
+  document.getElementById('str').value = s;
+  setStatus('Exported.');
+}
+
+function clearGrid() {
+  W = H = 0; regions = []; values = [];
+  grid.innerHTML = '';
+  document.getElementById('str').value = '';
+  setStatus('');
+}
+
+function kingNeighbors(i) {
+  const r = Math.floor(i / W), c = i % W;
+  const out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (dr === 0 && dc === 0) continue;
+    const nr = r + dr, nc = c + dc;
+    if (nr >= 0 && nr < H && nc >= 0 && nc < W) out.push(nr * W + nc);
+  }
+  return out;
+}
+
+function regionCells(id) {
+  const out = [];
+  for (let i = 0; i < regions.length; i++) if (regions[i] === id) out.push(i);
+  return out;
+}
+
+function isValid(board, pos, num) {
+  // Region uniqueness
+  const rid = regions[pos];
+  for (const i of regionCells(rid)) {
+    if (i !== pos && board[i] === num) return false;
+  }
+  // King adjacency
+  for (const n of kingNeighbors(pos)) {
+    if (board[n] === num) return false;
+  }
+  return true;
+}
+
+function solve(board, countOnly = false, limit = 2) {
+  const empty = board.indexOf(0);
+  if (empty === -1) return 1;
+  const rid = regions[empty];
+  const size = regionCells(rid).length;
+  let count = 0;
+  for (let n = 1; n <= size; n++) {
+    if (isValid(board, empty, n)) {
+      board[empty] = n;
+      const sub = solve(board, countOnly, limit - count);
+      if (!countOnly && sub) return board;
+      count += sub;
+      if (count >= limit) return count;
+      board[empty] = 0;
+    }
+  }
+  return count;
+}
+
+function countSolutions() {
+  if (!W) { setStatus('Import a puzzle first.', true); return; }
+  const b = readValues();
+  const n = solve([...b], true, 2);
+  setStatus(n === 0 ? 'No solutions.' : n === 1 ? 'Exactly 1 solution.' : '2 or more solutions.');
+}
+
+function showFirst() {
+  if (!W) { setStatus('Import a puzzle first.', true); return; }
+  const b = readValues();
+  const n = solve([...b], true, 2);
+  if (n === 0) { setStatus('No solutions.', true); return; }
+  const solved = solve([...b], false);
+  values = solved;
+  writeValues();
+  setStatus(n > 1 ? 'Showing first solution (more than one exists).' : 'Showing the unique solution.');
+}
+</script>
+</body>
+</html>
