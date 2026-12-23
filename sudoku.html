@@ -5,47 +5,58 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sudoku Tool – Lucid Grid</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; background: #f6f4f1; color: #1c1c1e; }
-    h1 { color: #2c3e50; }
-    textarea { width: 100%; height: 4.5rem; font-family: ui-monospace, monospace; font-size: 0.95rem; padding: 0.5rem; }
-    .grid { display: grid; grid-template-columns: repeat(9, 1.8rem); gap: 1px; background: #ccc; border: 2px solid #333; width: max-content; margin: 1rem 0; }
-    .cell { width: 1.8rem; height: 1.8rem; text-align: center; font-size: 1rem; border: none; background: #fff; }
-    .cell:focus { outline: 2px solid #3a4a63; }
-    button { margin: 0.3rem 0.4rem 0.3rem 0; padding: 0.45rem 0.8rem; background: #3a4a63; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
-    button.secondary { background: #5a5a5e; }
-    .help { background: #fff; border: 1px solid #e2ddd6; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
-    .warn { color: #a33; font-weight: 600; }
-    a { color: #3a4a63; }
+    :root { --bg:#f6f4f1; --text:#1c1c1e; --card:#fff; --accent:#3a4a63; --border:#ccc; --thick:#222; --cell:#fff; }
+    [data-theme="dark"] { --bg:#1a1d24; --text:#e8e6e3; --card:#242830; --accent:#7a9cc6; --border:#444; --thick:#aaa; --cell:#1e2229; }
+    body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); margin:0; padding:1rem; line-height:1.5; }
+    .wrap { max-width:48rem; margin:0 auto; }
+    h1 { margin-top:0.5rem; }
+    textarea { width:100%; height:4.5rem; font-family:ui-monospace,monospace; font-size:0.95rem; padding:0.5rem; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:6px; }
+    .grid { display:grid; grid-template-columns:repeat(9, 2rem); gap:0; background:var(--thick); border:3px solid var(--thick); width:max-content; margin:1rem 0; }
+    .cell { width:2rem; height:2rem; text-align:center; font-size:1.1rem; border:1px solid var(--border); background:var(--cell); color:var(--text); padding:0; }
+    .cell.thick-r { border-right:3px solid var(--thick); }
+    .cell.thick-b { border-bottom:3px solid var(--thick); }
+    .cell:focus { outline:2px solid var(--accent); z-index:1; }
+    button { margin:0.3rem 0.4rem 0.3rem 0; padding:0.5rem 0.9rem; background:var(--accent); color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:0.95rem; }
+    button.secondary { background:#5a5a5e; }
+    .help { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1rem; margin:1rem 0; }
+    .warn { color:#c44; font-weight:600; }
+    a { color:var(--accent); }
+    .theme-btn { float:right; background:transparent; color:var(--accent); border:1px solid var(--accent); }
+    nav { margin-bottom:1rem; }
   </style>
 </head>
 <body>
-  <h1>Sudoku import / export / solve</h1>
-  <p>Uses the same 81-character format as the Lucid Grid Android app. Everything runs in your browser.</p>
+  <div class="wrap">
+    <button class="theme-btn" onclick="toggleTheme()">Theme</button>
+    <nav>
+      <a href="index.html">← Tools</a> ·
+      <a href="https://lucidgrid.lucidgrid-contact.workers.dev/">Lucid Grid website</a> ·
+      <a href="https://lucidgrid.lucidgrid-contact.workers.dev/sudoku.html">Android app info</a>
+    </nav>
+    <h1>Sudoku import / export / solve</h1>
+    <p>Uses the same 81-character format as the Lucid Grid Android app. Everything runs in your browser.</p>
 
-  <label>Import / export string (81 characters, 0 or . for empty):</label>
-  <textarea id="str" placeholder="Paste 81-character string here"></textarea>
-  <div>
-    <button onclick="fromString()">Import</button>
-    <button onclick="toString()">Export</button>
-    <button onclick="countSolutions()">Count solutions</button>
-    <button onclick="showFirst()">Show first solution</button>
-    <button class="secondary" onclick="clearGrid()">Clear</button>
+    <label>Import / export string (81 characters, 0 or . for empty):</label>
+    <textarea id="str" placeholder="Paste 81-character string here"></textarea>
+    <div>
+      <button onclick="fromString()">Import</button>
+      <button onclick="toString()">Export</button>
+      <button onclick="countSolutions()">Count solutions</button>
+      <button onclick="showFirst()">Show first solution</button>
+      <button class="secondary" onclick="clearGrid()">Clear</button>
+    </div>
+    <div id="status"></div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="help">
+      <h2>Format</h2>
+      <p>Exactly 81 characters. Digits 1–9 are given. Use 0 or . for empty cells. Row-major order (left to right, top to bottom). No spaces or commas.</p>
+      <p>Example: <code>530070000600195000098000060800060003400803001700020006060000280000419005000080079</code></p>
+    </div>
+
+    <p class="small">Android app: coming soon · <a href="https://lucidgrid.lucidgrid-contact.workers.dev/">lucidgrid.lucidgrid-contact.workers.dev</a></p>
   </div>
-  <div id="status"></div>
-
-  <div class="grid" id="grid"></div>
-
-  <div class="help">
-    <h2>Format</h2>
-    <p>Exactly 81 characters. Digits 1–9 are given. Use 0 or . for empty cells. Row-major order (left to right, top to bottom).</p>
-    <p>Example (very easy): <code>530070000600195000098000060800060003400803001700020006060000280000419005000080079</code></p>
-  </div>
-
-  <p>
-    <a href="index.html">← Tools home</a> ·
-    <a href="https://lucidgrid.lucidgrid-contact.workers.dev/">Lucid Grid site</a> ·
-    <a href="https://lucidgrid.lucidgrid-contact.workers.dev/sudoku.html">Android app info</a>
-  </p>
 
 <script>
 const grid = document.getElementById('grid');
@@ -53,26 +64,22 @@ const cells = [];
 for (let i = 0; i < 81; i++) {
   const input = document.createElement('input');
   input.className = 'cell';
+  const r = Math.floor(i / 9), c = i % 9;
+  if (c % 3 === 2) input.classList.add('thick-r');
+  if (r % 3 === 2) input.classList.add('thick-b');
   input.maxLength = 1;
   input.inputMode = 'numeric';
-  input.addEventListener('input', e => {
-    e.target.value = e.target.value.replace(/[^1-9]/g, '');
-  });
+  input.addEventListener('input', e => { e.target.value = e.target.value.replace(/[^1-9]/g, ''); });
   grid.appendChild(input);
   cells.push(input);
 }
 
 function readBoard() {
-  return cells.map(c => {
-    const v = c.value.trim();
-    return (v >= '1' && v <= '9') ? +v : 0;
-  });
+  return cells.map(c => { const v = c.value.trim(); return (v >= '1' && v <= '9') ? +v : 0; });
 }
-
 function writeBoard(b) {
   b.forEach((v, i) => { cells[i].value = v ? String(v) : ''; });
 }
-
 function fromString() {
   let s = document.getElementById('str').value.replace(/[^0-9.]/g, '');
   if (s.length !== 81) { setStatus('Need exactly 81 characters.', true); return; }
@@ -80,26 +87,21 @@ function fromString() {
   writeBoard(b);
   setStatus('Imported.');
 }
-
 function toString() {
   const b = readBoard();
-  const s = b.map(v => v || '0').join('');
-  document.getElementById('str').value = s;
+  document.getElementById('str').value = b.map(v => v || '0').join('');
   setStatus('Exported.');
 }
-
 function clearGrid() {
   writeBoard(Array(81).fill(0));
   document.getElementById('str').value = '';
   setStatus('');
 }
-
 function setStatus(msg, warn = false) {
   const el = document.getElementById('status');
   el.textContent = msg;
   el.className = warn ? 'warn' : '';
 }
-
 function isValid(board, pos, num) {
   const r = Math.floor(pos / 9), c = pos % 9;
   for (let i = 0; i < 9; i++) {
@@ -111,7 +113,6 @@ function isValid(board, pos, num) {
   }
   return true;
 }
-
 function solve(board, countOnly = false, limit = 2) {
   const empty = board.indexOf(0);
   if (empty === -1) return 1;
@@ -128,20 +129,25 @@ function solve(board, countOnly = false, limit = 2) {
   }
   return count;
 }
-
 function countSolutions() {
   const b = readBoard();
   const n = solve([...b], true, 2);
   setStatus(n === 0 ? 'No solutions.' : n === 1 ? 'Exactly 1 solution.' : '2 or more solutions.');
 }
-
 function showFirst() {
   const b = readBoard();
   const n = solve([...b], true, 2);
   if (n === 0) { setStatus('No solutions.', true); return; }
-  const solved = solve([...b], false);
-  writeBoard(solved);
+  writeBoard(solve([...b], false));
   setStatus(n > 1 ? 'Showing first solution (more than one exists).' : 'Showing the unique solution.');
+}
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? '' : 'dark');
+  localStorage.setItem('theme', dark ? 'light' : 'dark');
+}
+if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+  document.documentElement.setAttribute('data-theme', 'dark');
 }
 </script>
 </body>
